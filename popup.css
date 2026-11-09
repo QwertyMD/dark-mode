@@ -1,0 +1,32 @@
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:252px;background:#0a0a0a;color:#eee;font:12px/1.4 -apple-system,Segoe UI,Roboto,sans-serif}
+.w{padding:10px;display:flex;flex-direction:column;gap:8px}
+.top{display:flex;align-items:center;gap:8px;border:1px solid #2a2a2a;border-radius:12px;padding:7px 9px;background:#111}
+.dot{width:8px;height:8px;border-radius:50%;background:#555;flex:none}
+.dot.on{background:#fff}
+.meta{flex:1;min-width:0}
+.host{font-weight:700;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.title{color:#999;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sw{position:relative;width:30px;height:16px;flex:none}
+.sw input{opacity:0;width:100%;height:100%;position:absolute;cursor:pointer;margin:0}
+.sw span{position:absolute;inset:0;border:1px solid #555;border-radius:9px;background:#1a1a1a;pointer-events:none}
+.sw span::after{content:"";position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;background:#777;transition:left .12s,background .12s}
+.sw input:checked+span{background:#eee;border-color:#eee}
+.sw input:checked+span::after{left:16px;background:#000}
+.seg{display:flex;border:1px solid #2a2a2a;border-radius:10px;background:#111;overflow:hidden}
+.seg button{flex:1;background:transparent;border:0;color:#aaa;font-size:11px;padding:6px 0;cursor:pointer;border-right:1px solid #2a2a2a;border-radius:0}
+.seg button:last-child{border-right:0}
+.seg button.sel{background:#eee;color:#000;font-weight:700}
+.row{display:flex;gap:6px}
+.row input{flex:1;background:#111;border:1px solid #2a2a2a;border-radius:8px;color:#eee;padding:5px 8px;font-size:11px;outline:none;min-width:0}
+.row input:focus{border-color:#eee}
+button{font-size:11px}
+#add{width:28px;background:#eee;color:#000;border:1px solid #eee;border-radius:8px;cursor:pointer;font-weight:700}
+.grow{flex:1;background:#111;color:#eee;border:1px solid #2a2a2a;border-radius:8px;padding:5px;cursor:pointer}
+.grow:hover{border-color:#eee}
+.st{font-size:10px;color:#999;align-self:center;white-space:nowrap}
+.list{list-style:none;display:flex;flex-direction:column;gap:4px;max-height:120px;overflow:auto}
+.list li{display:flex;align-items:center;gap:6px;background:#111;border:1px solid #2a2a2a;border-radius:8px;padding:4px 6px 4px 9px;font-size:11px}
+.list li span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.list li button{background:transparent;border:0;color:#777;cursor:pointer;font-size:12px;padding:0 2px}
+.list li button:hover{color:#fff}

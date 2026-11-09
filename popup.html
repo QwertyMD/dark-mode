@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<div class="w">
+<div class="top">
+<span id="dot" class="dot"></span>
+<div class="meta">
+<div id="host" class="host">-</div>
+<div id="title" class="title">-</div>
+</div>
+<label class="sw"><input id="enabled" type="checkbox"><span></span></label>
+</div>
+<div class="seg">
+<button data-mode="all">All</button>
+<button data-mode="listed">Listed</button>
+<button data-mode="except">Except</button>
+</div>
+<div class="row">
+<input id="site" placeholder="example.com" spellcheck="false">
+<button id="add">+</button>
+</div>
+<div class="row">
+<button id="cur" class="grow">Add current</button>
+<span id="status" class="st"></span>
+</div>
+<ul id="list" class="list"></ul>
+</div>
+<script src="popup.js"></script>
+</body>
+</html>
