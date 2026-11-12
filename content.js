@@ -3,9 +3,10 @@ const FLAG = "data-di";
 const PH = new Set();
 const GL = new Map();
 const BL = new Map();
+const REM = new Set();
 
 function base() {
-  return "html{background-color:#111!important;color-scheme:dark}body{background-color:#111!important}*{scrollbar-color:#444 #111!important}";
+  return "html{background-color:#111!important;color-scheme:dark}body{background-color:#111!important}input::placeholder,textarea::placeholder{color:#888!important;opacity:1!important}*{scrollbar-color:#444 #111!important}";
 }
 
 function ensure() {
@@ -73,15 +74,22 @@ function darkBg(r, g, b) {
   const v = toHsl(r, g, b);
   const l = v[2];
   const t = l > 0.85 ? 0.09 : l > 0.6 ? 0.1 : Math.max(0.07, l * 0.22);
-  const c = toRgb(v[0], Math.min(1, v[1] * 0.75), t);
+  return toRgb(v[0], Math.min(1, v[1] * 0.75), t);
+}
+
+function rgbS(c) {
   return "rgb(" + c[0] + "," + c[1] + "," + c[2] + ")";
+}
+
+function lift(c) {
+  return [Math.min(255, c[0] + 16), Math.min(255, c[1] + 16), Math.min(255, c[2] + 16)];
 }
 
 function textLight(r, g, b) {
   const v = toHsl(r, g, b);
   if (v[1] < 0.15) return "#f0f0f0";
   const c = toRgb(v[0], Math.min(1, v[1] * 0.9), 0.72);
-  return "rgb(" + c[0] + "," + c[1] + "," + c[2] + ")";
+  return rgbS(c);
 }
 
 function hexLum(x) {
@@ -115,8 +123,13 @@ function gradLum(s) {
   return vs.reduce((a, b) => a + b, 0) / vs.length;
 }
 
-function mark(el) {
-  el.setAttribute(FLAG, "1");
+function save(el) {
+  if (!el.hasAttribute(FLAG)) {
+    el.setAttribute(FLAG, "1");
+    try {
+      el.dataset.sv = el.style.cssText;
+    } catch (e) {}
+  }
 }
 
 function effBg(el) {
@@ -125,14 +138,40 @@ function effBg(el) {
   while (p && d < 24) {
     if (PH.has(p)) return 9;
     if (GL.has(p)) return GL.get(p);
-    if (BL.has(p)) {
-      const l = BL.get(p);
-      if (l >= 0) return l;
-    }
+    const c = BL.get(p);
+    if (c) return lum(c[0], c[1], c[2]);
     p = p.parentElement;
     d++;
   }
   return 0;
+}
+
+function parentPaint(el) {
+  let p = el.parentElement;
+  let d = 0;
+  while (p && d < 24) {
+    if (PH.has(p) || GL.has(p)) return null;
+    const c = BL.get(p);
+    if (c) return c;
+    p = p.parentElement;
+    d++;
+  }
+  return null;
+}
+
+function selfPaint(el) {
+  return BL.get(el) || parentPaint(el) || [17, 17, 17];
+}
+
+function inConverted(el) {
+  let p = el;
+  let d = 0;
+  while (p && d < 24) {
+    if (REM.has(p)) return true;
+    p = p.parentElement;
+    d++;
+  }
+  return false;
 }
 
 function fix(el) {
@@ -151,26 +190,64 @@ function fix(el) {
     if (bi.indexOf("gradient(") !== -1) GL.set(el, gradLum(bi));
   }
   const bg = parse(cs.backgroundColor);
-  let bl = -1;
-  if (bg && bg[3] >= 0.85) bl = lum(bg[0], bg[1], bg[2]);
-  BL.set(el, bl);
+  BL.set(el, bg && bg[3] >= 0.85 ? [bg[0], bg[1], bg[2]] : null);
   if (effBg(el.parentElement) > 0.4) return;
-  if (bl > 0.5) {
-    let col = darkBg(bg[0], bg[1], bg[2]);
-    if (PH.has(el) || el.textContent.trim() === "") col = "#111111";
-    el.style.setProperty("background-color", col, "important");
-    BL.set(el, 0.02);
-    mark(el);
+  const clipT = cs.backgroundClip === "text" || cs.webkitBackgroundClip === "text";
+  let converted = false;
+  const bl = BL.get(el);
+  if (!clipT && !PH.has(el) && GL.has(el) && GL.get(el) > 0.6) {
+    save(el);
+    el.style.setProperty("background-image", "none", "important");
+    const col = bl ? darkBg(bl[0], bl[1], bl[2]) : parentPaint(el) || [17, 17, 17];
+    el.style.setProperty("background-color", rgbS(col), "important");
+    BL.set(el, col);
+    REM.add(el);
+    converted = true;
+    if (cs.boxShadow !== "none" && gradLum(cs.boxShadow) > 0.6) el.style.setProperty("box-shadow", "none", "important");
+  } else if (bl && lum(bl[0], bl[1], bl[2]) > 0.5) {
+    save(el);
+    let col = darkBg(bl[0], bl[1], bl[2]);
+    if (PH.has(el) || el.textContent.trim() === "") col = parentPaint(el) || [17, 17, 17];
+    el.style.setProperty("background-color", rgbS(col), "important");
+    BL.set(el, col);
+    REM.add(el);
+    converted = true;
+    if (cs.boxShadow !== "none" && gradLum(cs.boxShadow) > 0.6) el.style.setProperty("box-shadow", "none", "important");
+  }
+  const bw = parseFloat(cs.borderTopWidth) > 0 && cs.borderTopStyle !== "none" && cs.borderTopStyle !== "hidden";
+  const bc = parse(cs.borderTopColor);
+  const bcLight = bc && lum(bc[0], bc[1], bc[2]) > 0.5;
+  if (bw && bcLight && (converted || inConverted(el))) {
+    save(el);
+    el.style.setProperty("border-color", rgbS(lift(selfPaint(el))), "important");
+  }
+  const oc = parse(cs.outlineColor);
+  if (bw && oc && lum(oc[0], oc[1], oc[2]) > 0.5 && cs.outlineStyle !== "none" && (converted || inConverted(el))) {
+    save(el);
+    el.style.setProperty("outline-color", rgbS(lift(selfPaint(el))), "important");
   }
   const fg = parse(cs.color);
   if (fg && lum(fg[0], fg[1], fg[2]) < 0.22 && effBg(el) <= 0.4) {
+    save(el);
     el.style.setProperty("color", textLight(fg[0], fg[1], fg[2]), "important");
-    mark(el);
+    if (cs.textShadow !== "none" && gradLum(cs.textShadow) > 0.6) el.style.setProperty("text-shadow", "none", "important");
+    if (bw && !bcLight) el.style.setProperty("border-color", rgbS(lift(selfPaint(el))), "important");
   }
-  const bc = parse(cs.borderTopColor);
-  if (bc && lum(bc[0], bc[1], bc[2]) > 0.5) {
-    el.style.setProperty("border-color", "#333", "important");
-    mark(el);
+  if (el instanceof SVGElement && effBg(el) <= 0.4) {
+    const fl = parse(cs.fill);
+    if (fl && lum(fl[0], fl[1], fl[2]) < 0.22) {
+      save(el);
+      el.style.setProperty("fill", textLight(fl[0], fl[1], fl[2]), "important");
+    }
+    const st = parse(cs.stroke);
+    if (st && lum(st[0], st[1], st[2]) < 0.22) {
+      save(el);
+      el.style.setProperty("stroke", textLight(st[0], st[1], st[2]), "important");
+    }
+  }
+  if (t === "INPUT" || t === "TEXTAREA") {
+    save(el);
+    el.style.setProperty("caret-color", "#eeeeee", "important");
   }
 }
 
@@ -178,6 +255,7 @@ function scan() {
   PH.clear();
   GL.clear();
   BL.clear();
+  REM.clear();
   const all = document.getElementsByTagName("*");
   for (let i = 0; i < all.length; i++) fix(all[i]);
 }
@@ -186,30 +264,27 @@ function clear() {
   PH.clear();
   GL.clear();
   BL.clear();
+  REM.clear();
   const s = document.getElementById(SID);
   if (s) s.remove();
   const all = document.querySelectorAll("[" + FLAG + "]");
   for (const el of all) {
-    el.style.removeProperty("background-color");
-    el.style.removeProperty("color");
-    el.style.removeProperty("border-color");
-    el.style.removeProperty("box-shadow");
+    try {
+      el.style.cssText = el.dataset.sv || "";
+    } catch (e) {}
     el.removeAttribute(FLAG);
+    el.removeAttribute("data-sv");
   }
-  const r = document.documentElement;
-  if (r) {
-    r.style.removeProperty("background-color");
-    r.style.removeProperty("filter");
-  }
-  if (document.body) document.body.style.removeProperty("background-color");
 }
 
 let want = false;
 let tm = 0;
 
 async function init() {
+  let u = location.href;
+  if (location.protocol === "about:") u = "inherit";
   try {
-    const res = await browser.runtime.sendMessage({ type: "DARK_QUERY", url: location.href });
+    const res = await browser.runtime.sendMessage({ type: "DARK_QUERY", url: u });
     want = !!(res && res.on);
   } catch (e) {
     want = false;
@@ -235,7 +310,37 @@ new MutationObserver(() => {
   if (!document.getElementById(SID)) ensure();
   clearTimeout(tm);
   tm = setTimeout(scan, 250);
-}).observe(document.documentElement || document, { attributes: true, attributeFilter: ["style", "class"], childList: true, subtree: true });
+}).observe(document.documentElement || document, { attributes: true, childList: true, subtree: true });
+
+let hv = 0;
+
+function hoverPass() {
+  if (!want) return;
+  let h;
+  try {
+    h = document.querySelectorAll(":hover");
+  } catch (e) {
+    return;
+  }
+  for (let i = 0; i < h.length; i++) fix(h[i]);
+  let a = document.activeElement;
+  let d = 0;
+  while (a && d < 12) {
+    fix(a);
+    if (a === document.documentElement) break;
+    a = a.parentElement;
+    d++;
+  }
+}
+
+function scheduleHover() {
+  if (!want) return;
+  clearTimeout(hv);
+  hv = setTimeout(hoverPass, 120);
+}
+
+document.addEventListener("mouseover", scheduleHover, true);
+document.addEventListener("focusin", scheduleHover, true);
 
 document.addEventListener("DOMContentLoaded", () => {
   if (want) {

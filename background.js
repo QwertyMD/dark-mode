@@ -69,8 +69,17 @@ browser.runtime.onInstalled.addListener(async () => {
 
 browser.runtime.onMessage.addListener(async (m, sender) => {
   if (m && m.type === "DARK_QUERY") {
+    let u = m.url || "";
+    if (u === "inherit") {
+      try {
+        const tab = sender.tab && (await browser.tabs.get(sender.tab.id));
+        u = (tab && tab.url) || "";
+      } catch (e) {
+        u = "";
+      }
+    }
     const st = await load();
-    return { on: decide(m.url || (sender.tab && sender.tab.url) || "", st) };
+    return { on: decide(u, st) };
   }
 });
 
