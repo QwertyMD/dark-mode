@@ -1,4 +1,5 @@
 const SID = "di-style";
+const api = globalThis.browser || globalThis.chrome;
 const FLAG = "data-di";
 const PH = new Set();
 const GL = new Map();
@@ -284,7 +285,7 @@ async function init() {
   let u = location.href;
   if (location.protocol === "about:") u = "inherit";
   try {
-    const res = await browser.runtime.sendMessage({ type: "DARK_QUERY", url: u });
+    const res = await api.runtime.sendMessage({ type: "DARK_QUERY", url: u });
     want = !!(res && res.on);
   } catch (e) {
     want = false;
@@ -295,7 +296,7 @@ async function init() {
   } else clear();
 }
 
-browser.runtime.onMessage.addListener((m) => {
+api.runtime.onMessage.addListener((m) => {
   if (m && m.type === "DARK_APPLY") {
     want = !!m.on;
     if (want) {

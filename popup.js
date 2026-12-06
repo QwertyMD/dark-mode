@@ -1,5 +1,6 @@
 const $ = (id) => document.getElementById(id);
 const DEF = { enabled: true, mode: "all", sites: [] };
+const api = globalThis.browser || globalThis.chrome;
 
 function norm(h) {
   h = (h || "").trim().toLowerCase();
@@ -36,13 +37,13 @@ function active(url, st) {
 }
 
 async function load() {
-  const d = await browser.storage.local.get(DEF);
+  const d = await api.storage.local.get(DEF);
   if (!Array.isArray(d.sites)) d.sites = [];
   return d;
 }
 
 async function cur() {
-  const t = await browser.tabs.query({ active: true, currentWindow: true });
+  const t = await api.tabs.query({ active: true, currentWindow: true });
   return t[0] || null;
 }
 
@@ -71,7 +72,7 @@ async function paint() {
     b.onclick = async () => {
       const d = await load();
       d.sites = d.sites.filter((x) => norm(x) !== norm(s));
-      await browser.storage.local.set({ sites: d.sites });
+      await api.storage.local.set({ sites: d.sites });
       paint();
     };
     li.appendChild(sp);
@@ -86,20 +87,20 @@ async function addSite(v) {
   const d = await load();
   if (!d.sites.map(norm).includes(v)) {
     d.sites.push(v);
-    await browser.storage.local.set({ sites: d.sites });
+    await api.storage.local.set({ sites: d.sites });
   }
   $("site").value = "";
   paint();
 }
 
 $("enabled").onchange = async (e) => {
-  await browser.storage.local.set({ enabled: e.target.checked });
+  await api.storage.local.set({ enabled: e.target.checked });
   paint();
 };
 
 document.querySelectorAll(".seg button").forEach((b) => {
   b.onclick = async () => {
-    await browser.storage.local.set({ mode: b.dataset.mode });
+    await api.storage.local.set({ mode: b.dataset.mode });
     paint();
   };
 });
@@ -114,10 +115,10 @@ $("cur").onclick = async () => {
   if (t && t.url) addSite(hostOf(t.url));
 };
 
-browser.tabs.onActivated.addListener(paint);
-browser.tabs.onUpdated.addListener((id, info) => {
+api.tabs.onActivated.addListener(paint);
+api.tabs.onUpdated.addListener((id, info) => {
   if (info.status || info.url || info.title) paint();
 });
-browser.storage.onChanged.addListener(paint);
+api.storage.onChanged.addListener(paint);
 
 paint();

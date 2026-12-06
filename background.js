@@ -1,7 +1,8 @@
 const DEF = { enabled: true, mode: "all", sites: [] };
+const api = globalThis.browser || globalThis.chrome;
 
 async function load() {
-  const d = await browser.storage.local.get(DEF);
+  const d = await api.storage.local.get(DEF);
   if (!Array.isArray(d.sites)) d.sites = [];
   if (!["all", "listed", "except"].includes(d.mode)) d.mode = "all";
   d.enabled = !!d.enabled;
@@ -47,52 +48,55 @@ function decide(url, st) {
 async function push(tabId, url) {
   const st = await load();
   const on = decide(url, st);
-  browser.tabs.sendMessage(tabId, { on, type: "DARK_APPLY" }).catch(() => {});
+  api.tabs.sendMessage(tabId, { on, type: "DARK_APPLY" }).catch(() => {});
 }
 
 async function refreshAll() {
   const st = await load();
-  const tabs = await browser.tabs.query({});
+  const tabs = await api.tabs.query({});
   for (const t of tabs) {
     if (!t.url) continue;
     const on = decide(t.url, st);
-    browser.tabs.sendMessage(t.id, { on, type: "DARK_APPLY" }).catch(() => {});
+    api.tabs.sendMessage(t.id, { on, type: "DARK_APPLY" }).catch(() => {});
   }
 }
 
-browser.runtime.onInstalled.addListener(async () => {
-  const cur = await browser.storage.local.get(null);
+api.runtime.onInstalled.addListener(async () => {
+  const cur = await api.storage.local.get(null);
   if (cur.enabled === undefined || cur.mode === undefined || cur.sites === undefined) {
-    await browser.storage.local.set(DEF);
+    await api.storage.local.set(DEF);
   }
 });
 
-browser.runtime.onMessage.addListener(async (m, sender) => {
+api.runtime.onMessage.addListener((m, sender, sendResponse) => {
   if (m && m.type === "DARK_QUERY") {
-    let u = m.url || "";
-    if (u === "inherit") {
-      try {
-        const tab = sender.tab && (await browser.tabs.get(sender.tab.id));
-        u = (tab && tab.url) || "";
-      } catch (e) {
-        u = "";
+    (async () => {
+      let u = m.url || "";
+      if (u === "inherit") {
+        try {
+          const tab = sender.tab && (await api.tabs.get(sender.tab.id));
+          u = (tab && tab.url) || "";
+        } catch (e) {
+          u = "";
+        }
       }
-    }
-    const st = await load();
-    return { on: decide(u, st) };
+      const st = await load();
+      return { on: decide(u, st) };
+    })().then(sendResponse, () => sendResponse({ on: false }));
+    return true;
   }
 });
 
-browser.storage.onChanged.addListener(() => {
+api.storage.onChanged.addListener(() => {
   refreshAll();
 });
 
-browser.tabs.onUpdated.addListener((id, info, tab) => {
+api.tabs.onUpdated.addListener((id, info, tab) => {
   if (info.status === "loading" || info.url || info.status === "complete") {
     if (tab && tab.url) push(id, tab.url);
   }
 });
 
-browser.webNavigation.onCommitted.addListener((d) => {
+api.webNavigation.onCommitted.addListener((d) => {
   if (d.frameId === 0) push(d.tabId, d.url);
 });
